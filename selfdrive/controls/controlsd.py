@@ -156,22 +156,14 @@ class Controls:
     self.lanefull_mode_enabled = (lat_plan.useLaneLines and abs(self.sm['carrotMan'].vTurnSpeed) > self.use_lane_line_curve_speed)
     steer_actuator_delay = self.sm['liveDelay'].lateralDelay if self.steer_actuator_delay == 0.0 else self.steer_actuator_delay
     
-    def smooth_value(val, prev_val, tau):
-      alpha = 1 - np.exp(-DT_CTRL / tau) if tau > 0 else 1
-      return alpha * val + (1 - alpha) * prev_val
+    desired_curvature1 = get_lag_adjusted_curvature(self.CP, CS.vEgo, lat_plan.psis, lat_plan.curvatures, steer_actuator_delay + self.lat_smooth_seconds, lat_plan.distances)
+    new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
+    desired_curvature2, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
+    desired_curvature3 = np.interp(abs(self.sm['carrotMan'].vTurnSpeed), [50, 200], [desired_curvature2, desired_curvature1])
+    self.desired_curvature = np.interp(CS.vEgo, [5.5, 8.3], [desired_curvature2, desired_curvature3])
+    if lat_plan.laneChangeState != LaneChangeState.off:
+      self.desired_curvature = desired_curvature2
 
-    if not CC.latActive:
-      new_desired_curvature = self.curvature
-    elif self.lanefull_mode_enabled:
-      if len(lat_plan.curvatures) == 0:
-        new_desired_curvature = self.curvature
-      else:
-        curvature = get_lag_adjusted_curvature(self.CP, CS.vEgo, lat_plan.psis, lat_plan.curvatures, steer_actuator_delay + self.lat_smooth_seconds, lat_plan.distances)
-        new_desired_curvature = smooth_value(curvature, self.desired_curvature, self.lat_smooth_seconds)
-    else:
-      new_desired_curvature = smooth_value(model_v2.action.desiredCurvature, self.desired_curvature, 0.1)
-
-    self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["liveDelay"].lateralDelay + self.lat_smooth_seconds
     actuators.curvature = float(self.desired_curvature)
     steer, steeringAngleDeg, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,

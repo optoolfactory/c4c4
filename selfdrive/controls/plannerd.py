@@ -20,7 +20,7 @@ def main():
 
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
-  lateral_planner = LateralPlanner(CP, debug=False)
+  lateral_planner = LateralPlanner(CP)
 
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance', 'lateralPlan'])
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'liveParameters', 'radarState', 'modelV2', 'selfdriveState', 'carrotMan'],
@@ -30,8 +30,8 @@ def main():
   while True:
     sm.update()
     if sm.updated['modelV2']:
-      lateral_planner.update(sm, carrot)
-      lateral_planner.publish(sm, pm, carrot)
+      lateral_planner.update(sm)
+      lateral_planner.publish(sm, pm)
       longitudinal_planner.update(sm, carrot)
       longitudinal_planner.publish(sm, pm, carrot)
 
