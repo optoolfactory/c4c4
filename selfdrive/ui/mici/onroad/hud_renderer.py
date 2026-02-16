@@ -17,7 +17,7 @@ SET_SPEED_NA = 255
 KM_TO_MILE = 0.621371
 CRUISE_DISABLED_CHAR = '–'
 
-SET_SPEED_PERSISTENCE = 2.5  # seconds
+SET_SPEED_PERSISTENCE = 3  # seconds
 
 
 @dataclass(frozen=True)
@@ -132,6 +132,8 @@ class HudRenderer(Widget):
 
     self._set_speed_alpha_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
 
+    self.setspeed_changed = False
+
   def set_wheel_critical_icon(self, critical: bool):
     """Set the wheel icon to critical or normal state."""
     self._show_wheel_critical = critical
@@ -185,9 +187,10 @@ class HudRenderer(Widget):
 
     self._draw_steering_wheel(rect)
     self._draw_current_speed(rect)
-    self._draw_speed_limit_sign(rect)
     self._draw_standstill_timer(rect)
-    self._draw_car_stat(rect)
+    if not self.setspeed_changed:
+      self._draw_speed_limit_sign(rect)
+      self._draw_car_stat(rect)
 
   def _draw_steering_wheel(self, rect: rl.Rectangle) -> None:
     wheel_txt = self._txt_wheel_critical if self._show_wheel_critical else self._txt_wheel
@@ -236,7 +239,10 @@ class HudRenderer(Widget):
     alpha = self._set_speed_alpha_filter.update(0 < rl.get_time() - self._set_speed_changed_time < SET_SPEED_PERSISTENCE and
                                                 self._can_draw_top_icons and self._engaged)
     if alpha < 1e-2:
+      self.setspeed_changed = False
       return
+    else:
+      self.setspeed_changed = True
 
     x = rect.x
     y = rect.y
@@ -258,7 +264,7 @@ class HudRenderer(Widget):
       self._font_display,
       set_speed_text,
       rl.Vector2(x + 13 + 4, y + 3 - 8 - 3 + 4),
-      FONT_SIZES.set_speed,
+      FONT_SIZES.set_speed - 10,
       0,
       set_speed_color,
     )
@@ -269,7 +275,7 @@ class HudRenderer(Widget):
       self._font_semi_bold,
       max_text,
       rl.Vector2(x + 25, y + FONT_SIZES.set_speed - 7 + 4),
-      FONT_SIZES.max_speed,
+      FONT_SIZES.max_speed + 50,
       0,
       max_color,
     )
@@ -419,7 +425,7 @@ class HudRenderer(Widget):
     rr = s.tpmsPressureRr
     unit = s.tpmsUnit  # 0: psi, 1: kpa, 2: bar
 
-    font_size = 16 if unit == 2 else (14 if unit != 0 else 17)
+    font_size = 17 if unit == 2 else (15 if unit != 0 else 18)
 
     def fmt_val(v):
       if v is None or v == 0 or v == 255:
